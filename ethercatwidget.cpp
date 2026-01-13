@@ -13,7 +13,8 @@ EthercatWidget::EthercatWidget(QWidget* parent)
 {
     ui->setupUi(this);
 
-    const QString ifname = "\\Device\\NPF_{EA40D331-1518-459D-88C8-91614F3343BE}";
+    const QString ifname = "\\Device\\NPF_{1ADF9951-9FC1-4966-866A-BD3F84ECB3D6}";
+    // const QString ifname = "\\Device\\NPF_{EA40D331-1518-459D-88C8-91614F3343BE}";
 
     m_Manager = new Ethercatmanager(this);
 

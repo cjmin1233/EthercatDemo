@@ -10,7 +10,7 @@ Ethercatmanager::Ethercatmanager(QObject* parent)
 {
     m_PollTimer->setInterval(50);
 
-	// connect timer -> poll inputs
+    // connect timer -> poll inputs
     connect(m_PollTimer, &QTimer::timeout,
             this, &Ethercatmanager::pollInputs);
 
@@ -43,10 +43,10 @@ bool Ethercatmanager::connectMaster(const QString& ifname)
     m_SlaveCount = ec_slavecount;
     // set slave bits info
     for (int i = 1; i <= ec_slavecount; ++i) {
-		// determine output bytes
-		// note: if Obytes==0 and Obits>0, then at least 1 byte is used
-		// (e.g. for bit devices)
-		// and limit to max 8 bytes
+        // determine output bytes
+        // note: if Obytes==0 and Obits>0, then at least 1 byte is used
+        // (e.g. for bit devices)
+        // and limit to max 8 bytes
         uint32_t oLoop = ec_slave[i].Obytes;
         if ((oLoop == 0) && (ec_slave[i].Obits > 0)) {
             oLoop = 1;
@@ -54,7 +54,7 @@ bool Ethercatmanager::connectMaster(const QString& ifname)
         if (oLoop > 8) {
             oLoop = 8;
         }
-		// determine input bytes
+        // determine input bytes
         uint32_t iLoop = ec_slave[i].Ibytes;
         if ((iLoop == 0) && (ec_slave[i].Ibits > 0)) {
             iLoop = 1;

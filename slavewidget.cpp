@@ -23,11 +23,11 @@ SlaveWidget::SlaveWidget(int idx, int oBits, int iBits, QWidget* parent)
 {
     ui->setupUi(this);
 
-	// non-exclusive
+    // non-exclusive
     m_outputGroup->setExclusive(false);
     m_inputGroup->setExclusive(false);
 
-	// connect signals
+    // connect signals
     connect(m_outputGroup, &QButtonGroup::idToggled,
             this, &SlaveWidget::onOutputToggled);
 
@@ -49,13 +49,13 @@ void SlaveWidget::refresh()
 // refresh output buttons
 void SlaveWidget::refreshOutput()
 {
-    QLayout* layoutOutput = ui->layoutOutput;
+    QLayout* layoutOutput = ui->widgetOutput->layout();
     if (layoutOutput == nullptr) {
-        // error
-        return;
+        layoutOutput = new QHBoxLayout(ui->widgetOutput);
+        ui->widgetOutput->setLayout(layoutOutput);
     }
 
-	// clear existing btns
+    // clear existing btns
     const auto buttons = m_outputGroup->buttons();
     for (QAbstractButton* b : buttons) {
         if (layoutOutput) {
@@ -66,8 +66,8 @@ void SlaveWidget::refreshOutput()
         m_outputGroup->removeButton(b);
     }
 
-	// create btns
-    const QSize iconSize(24, 24);
+    // create btns
+    const QSize iconSize(30, 30);
     for (int i = 0; i < m_oBits; ++i) {
         auto* btn = new QToolButton(this);
         btn->setAutoRaise(false);
@@ -88,10 +88,10 @@ void SlaveWidget::refreshOutput()
 // refresh input buttons
 void SlaveWidget::refreshInput()
 {
-    QLayout* layoutInput = ui->layoutInput;
+    QLayout* layoutInput = ui->widgetInput->layout();
     if (layoutInput == nullptr) {
-        // error
-        return;
+        layoutInput = new QHBoxLayout(ui->widgetInput);
+        ui->widgetInput->setLayout(layoutInput);
     }
 
     // clear existing btns
@@ -105,7 +105,7 @@ void SlaveWidget::refreshInput()
     }
 
     // create btns
-    const QSize iconSize(24, 24);
+    const QSize iconSize(30, 30);
     for (int i = 0; i < m_iBits; ++i) {
         auto* btn = new QToolButton(this);
         btn->setAutoRaise(false);
@@ -132,10 +132,10 @@ void SlaveWidget::refreshInput(int byteOffset, uint8_t value)
             continue;
         }
 
-		// get bit value
+        // get bit value
         const int bit = (value >> i) & 0x1;
 
-		// set icon
+        // set icon
         if (QAbstractButton* ab = m_inputGroup->button(idx)) {
             if (auto* btn = qobject_cast<QToolButton*>(ab)) {
                 btn->setIcon(QIcon(s_iconPaths[bit]));
@@ -147,7 +147,7 @@ void SlaveWidget::refreshInput(int byteOffset, uint8_t value)
 // toggle output bit
 void SlaveWidget::onOutputToggled(int id, bool checked)
 {
-	// set icon
+    // set icon
     if (auto* ab = m_outputGroup->button(id)) {
         if (auto* btn = qobject_cast<QToolButton*>(ab)) {
             btn->setIcon(QIcon(s_iconPaths[checked ? 1 : 0]));
