@@ -12,6 +12,8 @@ const QString SlaveWidget::s_iconPaths[2] = {
     QStringLiteral(":/images/ledHigh.png")
 };
 
+static const QSize s_iconSize(20, 20);
+
 SlaveWidget::SlaveWidget(int idx, int oBits, int iBits, QWidget* parent)
     : QWidget(parent)
     , ui(new Ui::SlaveWidget)
@@ -22,6 +24,8 @@ SlaveWidget::SlaveWidget(int idx, int oBits, int iBits, QWidget* parent)
     , m_inputGroup(new QButtonGroup(this))
 {
     ui->setupUi(this);
+
+    ui->labelSlave->setText(QString("Slave %1").arg(m_SlaveIdx));
 
     // non-exclusive
     m_outputGroup->setExclusive(false);
@@ -49,10 +53,12 @@ void SlaveWidget::refresh()
 // refresh output buttons
 void SlaveWidget::refreshOutput()
 {
-    QLayout* layoutOutput = ui->widgetOutput->layout();
+    QHBoxLayout* layoutOutput = qobject_cast<QHBoxLayout*>(ui->widgetOutput->layout());
     if (layoutOutput == nullptr) {
         layoutOutput = new QHBoxLayout(ui->widgetOutput);
         ui->widgetOutput->setLayout(layoutOutput);
+
+        layoutOutput->setSpacing(0);
     }
 
     // clear existing btns
@@ -67,13 +73,12 @@ void SlaveWidget::refreshOutput()
     }
 
     // create btns
-    const QSize iconSize(30, 30);
     for (int i = 0; i < m_oBits; ++i) {
         auto* btn = new QToolButton(this);
         btn->setAutoRaise(false);
         btn->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         btn->setIcon(QIcon(s_iconPaths[0]));
-        btn->setIconSize(iconSize);
+        btn->setIconSize(s_iconSize);
         btn->setText(QString::number(i));
         btn->setCheckable(true);
 
@@ -88,10 +93,12 @@ void SlaveWidget::refreshOutput()
 // refresh input buttons
 void SlaveWidget::refreshInput()
 {
-    QLayout* layoutInput = ui->widgetInput->layout();
+    QHBoxLayout* layoutInput = qobject_cast<QHBoxLayout*>(ui->widgetInput->layout());
     if (layoutInput == nullptr) {
         layoutInput = new QHBoxLayout(ui->widgetInput);
         ui->widgetInput->setLayout(layoutInput);
+
+        layoutInput->setSpacing(0);
     }
 
     // clear existing btns
@@ -105,13 +112,12 @@ void SlaveWidget::refreshInput()
     }
 
     // create btns
-    const QSize iconSize(30, 30);
     for (int i = 0; i < m_iBits; ++i) {
         auto* btn = new QToolButton(this);
         btn->setAutoRaise(false);
         btn->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         btn->setIcon(QIcon(s_iconPaths[0]));
-        btn->setIconSize(iconSize);
+        btn->setIconSize(s_iconSize);
         btn->setText(QString::number(i));
 
         m_inputGroup->addButton(btn, i);
