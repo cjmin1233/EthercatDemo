@@ -5,21 +5,36 @@ EthercatData::EthercatData(QObject* parent)
 {
 }
 
-void EthercatData::onOutputChanged(int slave, int byteOffset, uint8_t value)
+// slot: output changed
+void EthercatData::onOutputChanged(int slave, int idx, bool checked)
 {
-    auto& io = m_Data[slave];
+    auto& io = m_mapData[slave];
 
-    if (io.output[byteOffset] != value) {
-        io.output[byteOffset] = value;
+    // calculate byte and bit offset
+    const int     byteBits   = 8;
+    const int     byteOffset = idx / byteBits;
+    const int     bitOffset  = idx % byteBits;
+    const uint8_t mask       = static_cast<uint8_t>(1u << bitOffset);
 
-        emit outputChanged(slave, byteOffset, value);
+    uint8_t& byteRef = io.output[byteOffset];
+    // set or clear bit
+    const uint8_t newByte = checked
+                                ? static_cast<uint8_t>(byteRef | mask)
+                                : static_cast<uint8_t>(byteRef & ~mask);
+
+    // emit signal if changed
+    if (byteRef != newByte) {
+        byteRef = newByte;
+        emit outputChanged(slave, byteOffset, byteRef);
     }
 }
 
+// slot: input changed
 void EthercatData::onInputChanged(int slave, int byteOffset, uint8_t value)
 {
-    auto& io = m_Data[slave];
+    auto& io = m_mapData[slave];
 
+	// emit signal if changed
     if (io.input[byteOffset] != value) {
         io.input[byteOffset] = value;
 

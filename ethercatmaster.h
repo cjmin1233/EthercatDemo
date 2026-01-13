@@ -12,7 +12,10 @@ extern "C" {
 class EthercatMaster {
 public:
     EthercatMaster() = default;
-    ~EthercatMaster();
+    ~EthercatMaster()
+    {
+        if (m_Running) { stop(); }
+    }
 
     bool init(const std::string& ifname);
     bool start();

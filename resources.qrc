@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/images">
+        <file>ledHigh.png</file>
+        <file>ledLow.png</file>
+    </qresource>
+</RCC>

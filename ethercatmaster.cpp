@@ -3,11 +3,7 @@
 #include <chrono>
 #include <iostream>
 
-EthercatMaster::~EthercatMaster()
-{
-    stop();
-}
-
+// initialize EtherCAT master
 bool EthercatMaster::init(const std::string& ifname)
 {
     if (!ec_init(ifname.c_str())) {
@@ -25,20 +21,24 @@ bool EthercatMaster::init(const std::string& ifname)
 
     std::cout << ec_slavecount << " slaves found\n";
 
+    // map IO
+    // pIOmap points to IO memory
     ec_config_map(&m_IOmap);
+    // configure distributed clocks
     ec_configdc();
 
     std::cout << "Slaves mapped, state to SAFE_OP\n";
     // wait for all slaves to reach SAFE_OP state
     ec_statecheck(0, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE * 4);
 
+    // calculate expected WKC
     m_ExpectedWKC = (ec_group[0].outputsWKC * 2) + ec_group[0].inputsWKC;
-
     std::cout << "Expected WKC: " << m_ExpectedWKC << std::endl;
 
     return requestOperationalState();
 }
 
+// start process data exchange
 bool EthercatMaster::start()
 {
     if (m_Running) { return false; }
@@ -49,9 +49,11 @@ bool EthercatMaster::start()
     return true;
 }
 
+// stop process data exchange
 void EthercatMaster::stop()
 {
     m_Running = false;
+    // wait for threads to finish
     if (m_Worker.joinable()) m_Worker.join();
     if (m_ErrorHandler.joinable()) m_ErrorHandler.join();
 
@@ -60,6 +62,7 @@ void EthercatMaster::stop()
     ec_close();
 }
 
+// get input byte from given slave at given offset
 uint8_t EthercatMaster::getInput(int slave, int byteOffset) const
 {
     if (slave <= 0 || slave > ec_slavecount) {
@@ -74,6 +77,7 @@ uint8_t EthercatMaster::getInput(int slave, int byteOffset) const
     return inputs[byteOffset];
 }
 
+// set output byte for given slave at given offset
 void EthercatMaster::setOutput(int slave, int byteOffset, uint8_t value)
 {
     if (slave <= 0 || slave > ec_slavecount) {
@@ -88,6 +92,7 @@ void EthercatMaster::setOutput(int slave, int byteOffset, uint8_t value)
     outputs[byteOffset] = value;
 }
 
+// main process data exchange loop
 void EthercatMaster::processLoop()
 {
     constexpr int cycleTimeUs = 1000; // 1ms
@@ -100,6 +105,7 @@ void EthercatMaster::processLoop()
     }
 }
 
+// request all slaves to enter OP state
 bool EthercatMaster::requestOperationalState()
 {
     ec_slave[0].state = EC_STATE_OPERATIONAL;
@@ -117,6 +123,7 @@ bool EthercatMaster::requestOperationalState()
         ec_statecheck(0, EC_STATE_OPERATIONAL, 50000);
     } while (chk-- && (ec_slave[0].state != EC_STATE_OPERATIONAL));
 
+    // check if all slaves are in OP state
     if (ec_slave[0].state != EC_STATE_OPERATIONAL) {
         std::cerr << "Failed to reach OP state" << std::endl;
         return false;
@@ -126,6 +133,7 @@ bool EthercatMaster::requestOperationalState()
     return true;
 }
 
+// error handling thread
 void EthercatMaster::ecatCheck()
 {
     while (m_Running) {
@@ -145,29 +153,38 @@ void EthercatMaster::ecatCheck()
     }
 }
 
+// check and handle slave states
 void EthercatMaster::slavesCheck()
 {
     for (int i = 1; i <= ec_slavecount; ++i) {
         auto& slave = ec_slave[i];
 
+        // check if slave is in current group and not in OP state
         if (slave.group == m_CurrentGroup
             && slave.state != EC_STATE_OPERATIONAL) {
             ec_group[m_CurrentGroup].docheckstate = TRUE;
 
+            // slave not in OP state
             if (slave.state == (EC_STATE_SAFE_OP + EC_STATE_ERROR)) {
                 std::cout << "ERROR : slave " << i << " is in SAFE_OP + ERROR, attempting ack\n";
                 slave.state = EC_STATE_SAFE_OP + EC_STATE_ACK;
                 ec_writestate(i);
-            } else if (slave.state == EC_STATE_SAFE_OP) {
+            }
+            // slave in SAFE_OP
+            else if (slave.state == EC_STATE_SAFE_OP) {
                 std::cout << "WARNING : slave " << i << " is in SAFE_OP, change to OPERATIONAL\n";
                 slave.state = EC_STATE_OPERATIONAL;
                 ec_writestate(i);
-            } else if (slave.state == EC_STATE_NONE) {
+            }
+            // slave unresponsive
+            else if (slave.state == EC_STATE_NONE) {
                 if (ec_reconfig_slave(i, 500)) {
                     slave.islost = FALSE;
                     std::cout << "MESSAGE : slave " << i << " reconfigured\n";
                 }
-            } else if (!slave.islost) {
+            }
+            // slave lost
+            else if (!slave.islost) {
                 // re-check state
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTRET);
                 if (slave.state == EC_STATE_NONE) {
@@ -177,6 +194,7 @@ void EthercatMaster::slavesCheck()
             }
         }
 
+        // try to recover lost slaves
         if (slave.islost) {
             if (slave.state == EC_STATE_NONE) {
                 if (ec_recover_slave(i, 500)) {

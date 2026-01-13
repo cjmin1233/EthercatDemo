@@ -28,6 +28,8 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         ethercatmaster.h ethercatmaster.cpp
         ethercatmanager.h ethercatmanager.cpp
         ethercatdata.h ethercatdata.cpp
+        resources.qrc
+        slavewidget.h slavewidget.cpp slavewidget.ui
 
     )
 # Define target properties for Android with Qt 6 as:
