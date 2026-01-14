@@ -2,6 +2,7 @@
 #define ETHERCATMASTER_H
 
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <thread>
 
@@ -33,8 +34,12 @@ private:
 
 private:
     std::atomic<bool> m_Running { false };
-    std::thread       m_Worker;
-    std::thread       m_ErrorHandler;
+    std::atomic<bool> m_TransitionInProgress { false };
+
+    std::thread m_Worker;
+    std::thread m_ErrorHandler;
+
+    std::chrono::steady_clock::time_point m_LastTransition = {};
 
     char m_IOmap[4096] = {};
 
