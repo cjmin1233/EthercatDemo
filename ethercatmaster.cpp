@@ -14,17 +14,17 @@ bool EthercatMaster::init(const std::string& ifname)
         return false;
     }
 
-    //std::cout << "ec_init on " << ifname << " succeeded\n";
+    // std::cout << "ec_init on " << ifname << " succeeded\n";
     qDebug() << "ec_init on" << QString::fromStdString(ifname) << "succeeded";
 
     if (ec_config_init(FALSE) <= 0) {
-        //std::cerr << "No slaves found" << std::endl;
+        // std::cerr << "No slaves found" << std::endl;
         qWarning() << "No slaves found";
         ec_close();
         return false;
     }
 
-    //std::cout << ec_slavecount << " slaves found\n";
+    // std::cout << ec_slavecount << " slaves found\n";
     qDebug() << ec_slavecount << "slaves found";
 
     // map IO
@@ -33,7 +33,7 @@ bool EthercatMaster::init(const std::string& ifname)
     // configure distributed clocks
     ec_configdc();
 
-    //std::cout << "Slaves mapped, state to SAFE_OP\n";
+    // std::cout << "Slaves mapped, state to SAFE_OP\n";
     qDebug() << "Slaves mapped, state to SAFE_OP";
 
     // wait for all slaves to reach SAFE_OP state
@@ -41,7 +41,7 @@ bool EthercatMaster::init(const std::string& ifname)
 
     // calculate expected WKC
     m_ExpectedWKC = (ec_group[0].outputsWKC * 2) + ec_group[0].inputsWKC;
-    //std::cout << "Expected WKC: " << m_ExpectedWKC << std::endl;
+    // std::cout << "Expected WKC: " << m_ExpectedWKC << std::endl;
     qDebug() << "Expected WKC:" << m_ExpectedWKC;
 
     return requestOperationalState();
@@ -134,12 +134,12 @@ bool EthercatMaster::requestOperationalState()
 
     // check if all slaves are in OP state
     if (ec_slave[0].state != EC_STATE_OPERATIONAL) {
-        //std::cerr << "Failed to reach OP state" << std::endl;
+        // std::cerr << "Failed to reach OP state" << std::endl;
         qWarning() << "Failed to reach OP state";
         return false;
     }
 
-    //std::cout << "All slaves in OP state" << std::endl;
+    // std::cout << "All slaves in OP state" << std::endl;
     qDebug() << "All slaves in OP state";
     return true;
 }
@@ -148,10 +148,9 @@ bool EthercatMaster::requestOperationalState()
 void EthercatMaster::ecatCheck()
 {
     while (m_Running) {
-        // check process data WKC
+        // one or more slaves are not responding
         if (m_CurrentWKC < m_ExpectedWKC
             || ec_group[m_CurrentGroup].docheckstate) {
-            // one or more slaves are not responding
             ec_group[m_CurrentGroup].docheckstate = FALSE;
             ec_readstate();
 
@@ -159,7 +158,7 @@ void EthercatMaster::ecatCheck()
 
             // all slaves resumed OP state
             if (!ec_group[m_CurrentGroup].docheckstate) {
-                //std::cout << "OK : all slaves resumed OPERATIONAL\n";
+                // std::cout << "OK : all slaves resumed OPERATIONAL\n";
                 qDebug() << "OK : all slaves resumed OPERATIONAL";
             }
         }
@@ -177,18 +176,17 @@ void EthercatMaster::slavesCheck()
         // check if slave is in current group and not in OP state
         if (slave.group == m_CurrentGroup
             && slave.state != EC_STATE_OPERATIONAL) {
+			// set flag to re-check all slaves
             ec_group[m_CurrentGroup].docheckstate = TRUE;
 
             // slave not in OP state
             if (slave.state == (EC_STATE_SAFE_OP + EC_STATE_ERROR)) {
-                //std::cout << "ERROR : slave " << i << " is in SAFE_OP + ERROR, attempting ack\n";
                 qWarning() << "ERROR : slave" << i << "is in SAFE_OP + ERROR, attempting ack";
                 slave.state = EC_STATE_SAFE_OP + EC_STATE_ACK;
                 ec_writestate(i);
             }
             // slave in SAFE_OP
             else if (slave.state == EC_STATE_SAFE_OP) {
-                //std::cout << "WARNING : slave " << i << " is in SAFE_OP, change to OPERATIONAL\n";
                 qWarning() << "WARNING : slave" << i << "is in SAFE_OP, change to OPERATIONAL";
                 slave.state = EC_STATE_OPERATIONAL;
                 ec_writestate(i);
@@ -197,7 +195,6 @@ void EthercatMaster::slavesCheck()
             else if (slave.state == EC_STATE_NONE) {
                 if (ec_reconfig_slave(i, 500)) {
                     slave.islost = FALSE;
-                    //std::cout << "MESSAGE : slave " << i << " reconfigured\n";
                     qDebug() << "MESSAGE : slave" << i << "reconfigured";
                 }
             }
@@ -207,7 +204,6 @@ void EthercatMaster::slavesCheck()
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTRET);
                 if (slave.state == EC_STATE_NONE) {
                     slave.islost = TRUE;
-                    //std::cout << "ERROR : slave " << i << " lost\n";
                     qWarning() << "ERROR : slave" << i << "lost";
                 }
             }
@@ -215,16 +211,17 @@ void EthercatMaster::slavesCheck()
 
         // try to recover lost slaves
         if (slave.islost) {
-            if (slave.state == EC_STATE_NONE) {
-                if (ec_recover_slave(i, 500)) {
-                    slave.islost = FALSE;
-                    //std::cout << "MESSAGE : slave " << i << " recovered" << std::endl;
-                    qDebug() << "MESSAGE : slave" << i << "recovered";
-                }
-            } else {
+            // check if slave has come back
+            if (slave.state != EC_STATE_NONE) {
                 slave.islost = FALSE;
-                //std::cout << "MESSAGE : slave " << i << " found\n";
                 qDebug() << "MESSAGE : slave" << i << "found";
+                continue;
+            }
+
+            // attempt recovery
+            if (ec_recover_slave(i, 500)) {
+                slave.islost = FALSE;
+                qDebug() << "MESSAGE : slave" << i << "recovered";
             }
         }
     }
