@@ -152,6 +152,8 @@ void EthercatMaster::ecatCheck()
             // read state of all slaves
             ec_readstate();
 
+            // qDebug() << "Current WKC: " << m_CurrentWKC.load();
+
             slavesCheck();
 
             // all slaves resumed OP state
@@ -172,25 +174,25 @@ void EthercatMaster::slavesCheck()
 
         if (slave.group == m_CurrentGroup
             && slave.state != EC_STATE_OPERATIONAL) {
-            qWarning() << "Slave" << i << "state =" << slave.state
+            qWarning() << "Slave" << i << "state =" << slave.state << "in group " << slave.group
                        << "ALStatusCode =" << slave.ALstatuscode;
 
             ec_group[m_CurrentGroup].docheckstate = TRUE;
 
             //
             if (slave.state == (EC_STATE_SAFE_OP + EC_STATE_ERROR)) {
-                // qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR, request ACK";
-                // slave.state = EC_STATE_SAFE_OP + EC_STATE_ACK;
-                // ec_writestate(i);
-
-                // ec_statecheck(i, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE);
-
-                // force to INIT
-                qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR, request INIT";
-                slave.state = EC_STATE_INIT;
+                qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR, request ACK";
+                slave.state = EC_STATE_PRE_OP + EC_STATE_ACK;
                 ec_writestate(i);
 
-                ec_statecheck(i, EC_STATE_INIT, EC_TIMEOUTSTATE);
+                ec_statecheck(i, EC_STATE_PRE_OP, EC_TIMEOUTSTATE);
+
+                // // force to INIT
+                // qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR, request INIT";
+                // slave.state = EC_STATE_INIT;
+                // ec_writestate(i);
+
+                // ec_statecheck(i, EC_STATE_INIT, EC_TIMEOUTSTATE);
             } else if (slave.state == EC_STATE_INIT) {
                 qWarning() << "INFO : slave" << i << "INIT -> PRE_OP";
                 slave.state = EC_STATE_PRE_OP;
@@ -219,12 +221,16 @@ void EthercatMaster::slavesCheck()
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTSTATE);
-            } else if (slave.state == EC_STATE_NONE) {
+            }
+            // try to reconfigure the slave
+            else if (slave.state > EC_STATE_NONE) {
                 if (ec_reconfig_slave(i, EC_TIMEOUTSAFE)) {
                     slave.islost = FALSE;
                     qDebug() << "MESSAGE : slave" << i << "reconfigured";
                 }
-            } else if (!slave.islost) {
+            }
+            //
+            else if (!slave.islost) {
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTRET);
                 if (slave.state == EC_STATE_NONE) {
                     slave.islost = TRUE;
