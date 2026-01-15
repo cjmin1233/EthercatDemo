@@ -32,7 +32,7 @@ bool EthercatMaster::init(const std::string& ifname)
     ec_statecheck(0, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE * 4);
 
     // calculate expected WKC
-    m_ExpectedWKC = (ec_group[0].outputsWKC * 2) + ec_group[0].inputsWKC;
+    m_ExpectedWKC = (ec_group[m_CurrentGroup].outputsWKC * 2) + ec_group[m_CurrentGroup].inputsWKC;
     qDebug() << "Expected WKC:" << m_ExpectedWKC;
 
     return requestOperationalState();
@@ -47,6 +47,7 @@ bool EthercatMaster::start()
 
     m_Worker       = std::thread(&EthercatMaster::processLoop, this);
     m_ErrorHandler = std::thread(&EthercatMaster::ecatCheck, this);
+
     return true;
 }
 
@@ -101,7 +102,7 @@ void EthercatMaster::processLoop()
 
     while (m_Running) {
         ec_send_processdata();
-        m_CurrentWKC = ec_receive_processdata(EC_TIMEOUTRET);
+        m_CurrentWKC.store(ec_receive_processdata(EC_TIMEOUTRET));
 
         std::this_thread::sleep_for(std::chrono::microseconds(cycleTimeUs));
     }
@@ -140,20 +141,12 @@ static constexpr auto kMinTransitionGap = std::chrono::milliseconds(50);
 // error handling thread
 void EthercatMaster::ecatCheck()
 {
+    constexpr int cycleTimeUs = 10000; // 10ms
+
     while (m_Running) {
-        const auto now = std::chrono::steady_clock::now();
-
-        // debouncing
-        if (m_TransitionInProgress || (now - m_LastTransition) <= kMinTransitionGap) {
-            continue;
-        }
-
         // one or more slaves are not responding
-        if (m_CurrentWKC < m_ExpectedWKC
+        if (m_CurrentWKC.load() < m_ExpectedWKC
             || ec_group[m_CurrentGroup].docheckstate) {
-            m_TransitionInProgress = true;
-            // qWarning() << "checking slaves...";
-
             // clear check state flag
             ec_group[m_CurrentGroup].docheckstate = FALSE;
             // read state of all slaves
@@ -165,12 +158,9 @@ void EthercatMaster::ecatCheck()
             if (!ec_group[m_CurrentGroup].docheckstate) {
                 qDebug() << "OK : all slaves resumed OPERATIONAL";
             }
-
-            m_LastTransition       = std::chrono::steady_clock::now();
-            m_TransitionInProgress = false;
         }
 
-        std::this_thread::sleep_for(std::chrono::microseconds(10000));
+        std::this_thread::sleep_for(std::chrono::microseconds(cycleTimeUs));
     }
 }
 
@@ -180,90 +170,78 @@ void EthercatMaster::slavesCheck()
     for (int i = 1; i <= ec_slavecount; ++i) {
         auto& slave = ec_slave[i];
 
-        // check if slave is in current group and not in OP state
         if (slave.group == m_CurrentGroup
             && slave.state != EC_STATE_OPERATIONAL) {
-            // print slave state
             qWarning() << "Slave" << i << "state =" << slave.state
                        << "ALStatusCode =" << slave.ALstatuscode;
 
-            // set to re-check all slaves
             ec_group[m_CurrentGroup].docheckstate = TRUE;
 
-            // slave not in OP state
+            //
             if (slave.state == (EC_STATE_SAFE_OP + EC_STATE_ERROR)) {
-                qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR detected, request ACK";
+                // qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR, request ACK";
+                // slave.state = EC_STATE_SAFE_OP + EC_STATE_ACK;
+                // ec_writestate(i);
 
-                // Acknowledge error and go to SAFE_OP
-                slave.state = EC_STATE_SAFE_OP + EC_STATE_ACK;
+                // ec_statecheck(i, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE);
+
+                // force to INIT
+                qWarning() << "ERROR : slave" << i << "SAFE_OP + ERROR, request INIT";
+                slave.state = EC_STATE_INIT;
                 ec_writestate(i);
 
-                ec_statecheck(i, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE);
-            }
-            // slave in INIT : request PRE_OP
-            else if (slave.state == EC_STATE_INIT) {
-                qWarning() << "INFO : slave" << i << "is in INIT, request PRE_OP";
+                ec_statecheck(i, EC_STATE_INIT, EC_TIMEOUTSTATE);
+            } else if (slave.state == EC_STATE_INIT) {
+                qWarning() << "INFO : slave" << i << "INIT -> PRE_OP";
                 slave.state = EC_STATE_PRE_OP;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_PRE_OP, EC_TIMEOUTSTATE);
-            }
-            // slave in PRE_OP : request SAFE_OP
-            else if (slave.state == EC_STATE_PRE_OP) {
-                qWarning() << "INFO : slave" << i << "is in PRE_OP, request SAFE_OP";
+            } else if (slave.state == EC_STATE_PRE_OP) {
+                qWarning() << "INFO : slave" << i << "PRE_OP -> SAFE_OP";
                 slave.state = EC_STATE_SAFE_OP;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE);
-            }
-            // slave in SAFE_OP : request OPERATIONAL
-            else if (slave.state == EC_STATE_SAFE_OP) {
-                qWarning() << "WARNING : slave" << i << "is in SAFE_OP, change to OPERATIONAL";
-                // send one valid process data before requesting OP
+            } else if (slave.state == EC_STATE_BOOT) {
+                qWarning() << "INFO : slave" << i << "BOOT -> INIT";
+                slave.state = EC_STATE_INIT;
+                ec_writestate(i);
+
+                ec_statecheck(i, EC_STATE_INIT, EC_TIMEOUTSTATE);
+            } else if (slave.state == EC_STATE_SAFE_OP) {
+                qWarning() << "WARNING : slave" << i << "SAFE_OP -> OPERATIONAL";
+
                 ec_send_processdata();
-                ec_receive_processdata(EC_TIMEOUTRET);
+                ec_receive_processdata(EC_TIMEOUTSTATE);
 
                 slave.state = EC_STATE_OPERATIONAL;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTSTATE);
-            }
-            // slave unresponsive
-            else if (slave.state == EC_STATE_NONE) {
-                // try to reconfigure
+            } else if (slave.state == EC_STATE_NONE) {
                 if (ec_reconfig_slave(i, EC_TIMEOUTSAFE)) {
                     slave.islost = FALSE;
-
                     qDebug() << "MESSAGE : slave" << i << "reconfigured";
                 }
-            }
-            // check for lost slave
-            else if (!slave.islost) {
-                // re-check state
+            } else if (!slave.islost) {
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTRET);
-                // still unresponsive
                 if (slave.state == EC_STATE_NONE) {
                     slave.islost = TRUE;
-
                     qWarning() << "ERROR : slave" << i << "lost";
                 }
             }
         }
 
-        // try to recover lost slaves
         if (slave.islost) {
-            // check if slave has come back
             if (slave.state != EC_STATE_NONE) {
                 slave.islost = FALSE;
-
                 qDebug() << "MESSAGE : slave" << i << "found";
                 continue;
             }
 
-            // attempt recovery
             if (ec_recover_slave(i, EC_TIMEOUTSAFE)) {
                 slave.islost = FALSE;
-
                 qDebug() << "MESSAGE : slave" << i << "recovered";
             }
         }

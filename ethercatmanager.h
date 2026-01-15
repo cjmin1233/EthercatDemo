@@ -14,7 +14,7 @@ public:
     ~Ethercatmanager();
 
     const EthercatData& getData() const { return m_Data; }
-    const int           getSlaveCount() const { return m_SlaveCount; }
+    const int           getSlaveCount() const { return ec_slavecount; }
 
     bool connectMaster(const QString& ifname);
     void disconnectMaster();

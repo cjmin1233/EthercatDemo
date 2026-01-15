@@ -40,7 +40,6 @@ bool Ethercatmanager::connectMaster(const QString& ifname)
         return false;
     }
 
-    m_SlaveCount = ec_slavecount;
     // set slave bits info
     for (int i = 1; i <= ec_slavecount; ++i) {
         // determine output bytes
@@ -67,7 +66,7 @@ bool Ethercatmanager::connectMaster(const QString& ifname)
     }
     m_PollTimer->start();
 
-    qDebug() << "EtherCAT connected, slaves: " << m_SlaveCount;
+    qDebug() << "EtherCAT connected, slaves: " << ec_slavecount;
     return true;
 }
 
@@ -84,7 +83,7 @@ void Ethercatmanager::disconnectMaster()
 // poll inputs from all slaves
 void Ethercatmanager::pollInputs()
 {
-    for (int i = 1; i <= m_SlaveCount; ++i) {
+    for (int i = 1; i <= ec_slavecount; ++i) {
         int iLoop = m_Data.m_mapData[i].iBytes;
 
         for (int byte = 0; byte < iLoop; ++byte) {
@@ -100,3 +99,4 @@ void Ethercatmanager::setOutput(int slave, int byteOffset, uint8_t value)
 {
     m_Master.setOutput(slave, byteOffset, value);
 }
+
