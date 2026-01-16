@@ -66,7 +66,7 @@ bool Ethercatmanager::connectMaster(const QString& ifname)
     }
     m_PollTimer->start();
 
-    qDebug() << "EtherCAT connected, slaves: " << ec_slavecount;
+    qDebug() << "EtherCAT connected, slaves:" << ec_slavecount;
     return true;
 }
 
@@ -99,4 +99,3 @@ void Ethercatmanager::setOutput(int slave, int byteOffset, uint8_t value)
 {
     m_Master.setOutput(slave, byteOffset, value);
 }
-

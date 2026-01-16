@@ -170,38 +170,38 @@ void EthercatMaster::slavesCheck()
 
         if (slave.group == m_CurrentGroup
             && slave.state != EC_STATE_OPERATIONAL) {
-            std::cout << "Slave " << i << " state =" << slave.state << " ALStatusCode =" << slave.ALstatuscode << std::endl;
+            std::cout << "Slave " << i << " state = " << slave.state << " ALStatusCode = " << slave.ALstatuscode << std::endl;
 
             ec_group[m_CurrentGroup].docheckstate = TRUE;
 
             // one of the slaves is not in OP state
             if (slave.state == (EC_STATE_SAFE_OP + EC_STATE_ERROR)) {
-                std::cout << "ERROR : slave" << i << " SAFE_OP + ERROR, request ACK" << std::endl;
+                std::cout << "ERROR : slave " << i << " SAFE_OP + ERROR, request ACK" << std::endl;
                 // ACK the error
                 slave.state = EC_STATE_PRE_OP + EC_STATE_ACK;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_PRE_OP, EC_TIMEOUTSTATE);
             } else if (slave.state == EC_STATE_INIT) {
-                std::cout << "INFO : slave" << i << " INIT -> PRE_OP" << std::endl;
+                std::cout << "INFO : slave " << i << " INIT -> PRE_OP" << std::endl;
                 slave.state = EC_STATE_PRE_OP;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_PRE_OP, EC_TIMEOUTSTATE);
             } else if (slave.state == EC_STATE_PRE_OP) {
-                std::cout << "INFO : slave" << i << " PRE_OP -> SAFE_OP" << std::endl;
+                std::cout << "INFO : slave " << i << " PRE_OP -> SAFE_OP" << std::endl;
                 slave.state = EC_STATE_SAFE_OP;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_SAFE_OP, EC_TIMEOUTSTATE);
             } else if (slave.state == EC_STATE_BOOT) {
-                std::cout << "INFO : slave" << i << " BOOT -> INIT" << std::endl;
+                std::cout << "INFO : slave " << i << " BOOT -> INIT" << std::endl;
                 slave.state = EC_STATE_INIT;
                 ec_writestate(i);
 
                 ec_statecheck(i, EC_STATE_INIT, EC_TIMEOUTSTATE);
             } else if (slave.state == EC_STATE_SAFE_OP) {
-                std::cout << "WARNING : slave" << i << " SAFE_OP -> OPERATIONAL" << std::endl;
+                std::cout << "WARNING : slave " << i << " SAFE_OP -> OPERATIONAL" << std::endl;
 
                 // ec_send_processdata();
                 // ec_receive_processdata(EC_TIMEOUTRET);
@@ -215,7 +215,7 @@ void EthercatMaster::slavesCheck()
             else if (slave.state > EC_STATE_NONE) {
                 if (ec_reconfig_slave(i, EC_TIMEOUTSAFE)) {
                     slave.islost = FALSE;
-                    std::cout << "MESSAGE : slave" << i << " reconfigured" << std::endl;
+                    std::cout << "MESSAGE : slave " << i << " reconfigured" << std::endl;
                 }
             }
             // check for lost slave
@@ -223,7 +223,7 @@ void EthercatMaster::slavesCheck()
                 ec_statecheck(i, EC_STATE_OPERATIONAL, EC_TIMEOUTRET);
                 if (slave.state == EC_STATE_NONE) {
                     slave.islost = TRUE;
-                    std::cout << "ERROR : slave" << i << " lost" << std::endl;
+                    std::cout << "ERROR : slave " << i << " lost" << std::endl;
                 }
             }
         }
@@ -233,14 +233,14 @@ void EthercatMaster::slavesCheck()
             // check state of lost slave
             if (slave.state != EC_STATE_NONE) {
                 slave.islost = FALSE;
-                std::cout << "MESSAGE : slave" << i << " found" << std::endl;
+                std::cout << "MESSAGE : slave " << i << " found" << std::endl;
                 continue;
             }
 
             // try to recover the slave
             if (ec_recover_slave(i, EC_TIMEOUTSAFE)) {
                 slave.islost = FALSE;
-                std::cout << "MESSAGE : slave" << i << " recovered" << std::endl;
+                std::cout << "MESSAGE : slave " << i << " recovered" << std::endl;
             }
         }
     }
