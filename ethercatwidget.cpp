@@ -23,16 +23,16 @@ EthercatWidget::EthercatWidget(QWidget* parent)
         return;
     }
 
-    // refresh slave widgets
-    refresh();
+    // // refresh slave widgets
+    // refresh();
 
-    // connect data <-> widget
-    const EthercatData& data = m_Manager->getData();
-    connect(&data, &EthercatData::inputChanged,
-            this, &EthercatWidget::onInputChanged);
+    // // connect data <-> widget
+    // const EthercatData& data = m_Manager->getData();
+    // connect(&data, &EthercatData::inputChanged,
+    //         this, &EthercatWidget::onInputChanged);
 
-    connect(this, &EthercatWidget::outputChanged,
-            &data, &EthercatData::onOutputChanged);
+    // connect(this, &EthercatWidget::outputChanged,
+    //         &data, &EthercatData::onOutputChanged);
 }
 
 EthercatWidget::~EthercatWidget()
